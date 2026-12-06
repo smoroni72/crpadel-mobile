@@ -77,8 +77,10 @@ class _Body extends ConsumerWidget {
     final actions = ref.read(matchActionsProvider);
     final organizer = match.isOrganizer(me);
     final canManage =
-        organizer || (user?.canAccessAdminMenu('matches') ?? false);
-    final adminCanManage = user?.canAccessAdminMenu('matches') ?? false;
+        !match.statisticsOnly &&
+        (organizer || (user?.canAccessAdminMenu('matches') ?? false));
+    final adminCanManage =
+        !match.statisticsOnly && (user?.canAccessAdminMenu('matches') ?? false);
     final participant = match.isParticipant(me);
     final open = match.status == MatchStatus.open;
     final colors = context.colors;
@@ -99,6 +101,12 @@ class _Body extends ConsumerWidget {
                 : colors.divider,
             foreground: open ? colors.matchOpen : colors.textSecondary,
           ),
+          if (match.statisticsOnly)
+            _Pill(
+              text: 'Storico',
+              background: colors.navy,
+              foreground: colors.onNavy,
+            ),
           if (organizer)
             _Pill(
               text: 'Organizzi tu',

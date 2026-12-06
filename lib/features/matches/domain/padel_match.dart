@@ -77,6 +77,7 @@ abstract class PadelMatch with _$PadelMatch {
     String? scoreTeam1,
     String? winnerTeam,
     @Default('normal') String resultOutcome,
+    @Default(false) bool statisticsOnly,
     @JsonKey(fromJson: nullableDoubleFromJson)
     double? rankingTeamACoefficientAtResult,
     @JsonKey(fromJson: nullableDoubleFromJson)

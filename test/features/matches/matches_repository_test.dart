@@ -111,17 +111,59 @@ void main() {
     expect(match.winnerTeam, isNull);
   });
 
-  test('le mie partite usano il filtro organizzatore', () async {
+  test('le mie usa il filtro personale indipendente dal ruolo', () async {
     final adapter = FakeAdapter((_) => (200, {'data': []}));
     final repository = ApiMatchesRepository(fakeApiClient(adapter));
-
     await repository.mine(email: 'mario@example.com');
-
+    expect(adapter.requests.single.queryParameters['mine'], 'true');
     expect(
-      adapter.requests.single.queryParameters['organizer_email'],
-      'mario@example.com',
+      adapter.requests.single.queryParameters.containsKey('organizer_email'),
+      isFalse,
     );
-    expect(adapter.requests.single.queryParameters['limit'], 500);
+  });
+
+  test('le mie carica tutte le pagine e riconosce lo storico', () async {
+    final adapter = FakeAdapter((request) {
+      final offset = request.queryParameters['offset'] as int;
+      return (
+        200,
+        {
+          'data': List.generate(
+            offset == 0 ? 200 : 1,
+            (i) => {
+              ...matchJson,
+              'id': 'match-${offset + i}',
+              'statistics_only': offset == 200,
+            },
+          ),
+          'meta': {'total': 201},
+        },
+      );
+    });
+    final matches = await ApiMatchesRepository(
+      fakeApiClient(adapter),
+    ).mine(email: 'self@test.example');
+    expect(matches.length, 201);
+    expect(matches.where((m) => m.statisticsOnly).length, 1);
+    expect(adapter.requests.map((r) => r.queryParameters['offset']), [0, 200]);
+  });
+
+  test('le mie non presenta come completo uno storico troncato', () async {
+    final adapter = FakeAdapter(
+      (_) => (
+        200,
+        {
+          'data': [],
+          'meta': {'total': 3},
+        },
+      ),
+    );
+    await expectLater(
+      ApiMatchesRepository(
+        fakeApiClient(adapter),
+      ).mine(email: 'self@test.example'),
+      throwsStateError,
+    );
   });
 
   test('carica in una sola richiesta i giorni con partite', () async {

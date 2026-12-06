@@ -91,13 +91,38 @@ class ApiMatchesRepository implements MatchesRepository {
 
   @override
   Future<List<PadelMatch>> mine({required String email}) async {
-    // Per un giocatore l'API usa l'utente autenticato: include anche le
-    // partite in cui è solo partecipante.
-    final response = await _api.get(
-      '/matches',
-      query: {'organizer_email': email, 'sort': '-date', 'limit': 500},
-    );
-    return _parse(response.data);
+    final matches = <String, PadelMatch>{};
+    var offset = 0;
+    while (true) {
+      final response = await _api.get(
+        '/matches',
+        query: {
+          'mine': 'true',
+          'sort': '-date',
+          'limit': 200,
+          'offset': offset,
+        },
+      );
+      final body = response.data as Map<String, dynamic>;
+      final page = _parse(body);
+      final total =
+          ((body['meta'] as Map<String, dynamic>?)?['total'] as num?)
+              ?.toInt() ??
+          offset + page.length;
+      if (page.isEmpty && offset < total) {
+        throw StateError('Storico partite incompleto. Riprova.');
+      }
+      final before = matches.length;
+      for (final match in page) {
+        matches[match.id] = match;
+      }
+      offset += page.length;
+      if (offset >= total) break;
+      if (matches.length == before) {
+        throw StateError('Storico partite incompleto. Riprova.');
+      }
+    }
+    return matches.values.toList()..sort((a, b) => b.start.compareTo(a.start));
   }
 
   @override
