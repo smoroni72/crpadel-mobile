@@ -67,6 +67,7 @@ _PadelMatch _$PadelMatchFromJson(Map<String, dynamic> json) => _PadelMatch(
   scoreTeam1: json['score_team1'] as String?,
   winnerTeam: json['winner_team'] as String?,
   resultOutcome: json['result_outcome'] as String? ?? 'normal',
+  statisticsOnly: json['statistics_only'] as bool? ?? false,
   rankingTeamACoefficientAtResult: nullableDoubleFromJson(
     json['ranking_team_a_coefficient_at_result'],
   ),
@@ -97,6 +98,7 @@ Map<String, dynamic> _$PadelMatchToJson(_PadelMatch instance) =>
       'score_team1': instance.scoreTeam1,
       'winner_team': instance.winnerTeam,
       'result_outcome': instance.resultOutcome,
+      'statistics_only': instance.statisticsOnly,
       'ranking_team_a_coefficient_at_result':
           instance.rankingTeamACoefficientAtResult,
       'ranking_team_b_coefficient_at_result':
