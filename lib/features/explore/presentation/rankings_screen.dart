@@ -76,6 +76,9 @@ class _RankingsScreenState extends ConsumerState<RankingsScreen> {
         ref.invalidate(publishedStatisticProvider(key));
       }
       ref.invalidate(rankingMatchSummaryProvider);
+      if (_view == _RankingView.general) {
+        ref.invalidate(decadeRankingsProvider(null));
+      }
       if (_view == _RankingView.mostPlayed) {
         ref.invalidate(mostPlayedRankingsProvider);
       }
@@ -99,7 +102,10 @@ class _RankingsScreenState extends ConsumerState<RankingsScreen> {
     ref.invalidate(rankingMatchSummaryProvider);
     switch (_view) {
       case _RankingView.general:
-        final _ = await ref.refresh(fullRankingsProvider.future);
+        await Future.wait([
+          ref.refresh(fullRankingsProvider.future),
+          ref.refresh(decadeRankingsProvider(null).future),
+        ]);
       case _RankingView.monthly:
         final _ = await ref.refresh(monthlyRankingsProvider(_monthKey).future);
       case _RankingView.decades:
@@ -312,6 +318,8 @@ class _RankingsScreenState extends ConsumerState<RankingsScreen> {
                       style: TextStyle(color: context.colors.textSecondary),
                     ),
                     const SizedBox(height: 12),
+                    const _GeneralRankingEligibility(),
+                    const SizedBox(height: 12),
                     TextField(
                       key: const ValueKey('general-player-search'),
                       controller: _generalSearch,
@@ -448,6 +456,64 @@ class _RankingsScreenState extends ConsumerState<RankingsScreen> {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GeneralRankingEligibility extends ConsumerWidget {
+  const _GeneralRankingEligibility();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The unselected decade exposes the official current-period threshold.
+    // Never use the threshold of a historical decade selected in the other tab.
+    final result = ref.watch(decadeRankingsProvider(null));
+    final minimum = result.asData?.value.minimumMatches;
+    final available = minimum != null && minimum > 0;
+    return Card(
+      key: const ValueKey('general-ranking-minimum-matches'),
+      margin: EdgeInsets.zero,
+      color: context.colors.primaryTint,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.rule_outlined, color: context.colors.primaryText),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    available
+                        ? 'Partite minime per comparire in classifica: $minimum'
+                        : result.isLoading
+                        ? 'Caricamento soglia minima…'
+                        : 'Soglia minima non disponibile',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (available) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Soglia aggiornata a ogni decade.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.colors.textSecondary,
+                      ),
+                    ),
+                  ] else if (!result.isLoading)
+                    TextButton(
+                      onPressed: () =>
+                          ref.invalidate(decadeRankingsProvider(null)),
+                      child: const Text('Riprova'),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
