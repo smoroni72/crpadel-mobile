@@ -1,5 +1,6 @@
 import 'package:crpadel_mobile/features/explore/presentation/published_statistics.dart';
 import 'package:crpadel_mobile/features/explore/presentation/rankings_screen.dart';
+import 'package:crpadel_mobile/features/explore/presentation/explore_providers.dart';
 import 'package:crpadel_mobile/core/theme/app_theme.dart';
 import 'package:crpadel_mobile/features/profile/data/fake_profile_repository.dart';
 import 'package:crpadel_mobile/features/profile/data/profile_repository.dart';
@@ -12,6 +13,101 @@ import 'package:intl/intl.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('it_IT'));
+
+  testWidgets(
+    'soglia generale usa il valore corrente e segue la nuova decade',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = FakeProfileRepository(
+        decadeRankings: const DecadeRankingResult(minimumMatches: 14),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            statisticPublicationProvider.overrideWith(
+              (ref) async => {'general': true},
+            ),
+            profileRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const RankingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Partite minime per comparire in classifica: 14'),
+        findsOneWidget,
+      );
+      repository.decadeRankings = const DecadeRankingResult(minimumMatches: 15);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Partite minime per comparire in classifica: 15'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('classifica: 14'), findsNothing);
+      repository.decadeRankings = const DecadeRankingResult();
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Soglia minima non disponibile'), findsOneWidget);
+      expect(find.textContaining('classifica: 0'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'errore soglia permette di riprovare senza bloccare i giocatori',
+    (tester) async {
+      var attempts = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            statisticPublicationProvider.overrideWith(
+              (ref) async => {'general': true},
+            ),
+            profileRepositoryProvider.overrideWithValue(
+              FakeProfileRepository(
+                rankings: const [
+                  PlayerRanking(playerName: 'ROSSI MARIO', position: 1),
+                ],
+              ),
+            ),
+            decadeRankingsProvider(null).overrideWith((ref) async {
+              if (++attempts == 1) {
+                throw StateError('Connessione non disponibile');
+              }
+              return const DecadeRankingResult(minimumMatches: 14);
+            }),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const RankingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Soglia minima non disponibile'), findsOneWidget);
+      expect(find.text('ROSSI MARIO'), findsOneWidget);
+      final retry = find.descendant(
+        of: find.byKey(const ValueKey('general-ranking-minimum-matches')),
+        matching: find.text('Riprova'),
+      );
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Partite minime per comparire in classifica: 14'),
+        findsOneWidget,
+      );
+      expect(attempts, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'ricerca generale per nome e cognome conserva posizione e punteggio',

@@ -44,6 +44,21 @@ flutter analyze
 flutter test
 ```
 
+## Soglia nella classifica generale
+
+La sezione Generale mostra sopra la ricerca giocatore il riquadro
+«Partite minime per comparire in classifica: N». Il numero proviene dai
+metadati della decade corrente (`decadeLeaderboard` senza periodo selezionato),
+con la stessa soglia ufficiale già mostrata nelle Decadi. La selezione di una
+decade storica non cambia il valore del riquadro generale.
+
+La soglia viene riletta trascinando per aggiornare e, mentre Generale è aperta,
+ogni minuto, così il passaggio a una nuova decade non richiede un valore fisso
+nel codice. Se il dato manca o la richiesta fallisce, il riquadro propone
+«Riprova» senza bloccare l'elenco dei giocatori o inventare una soglia.
+Questa modifica richiede un aggiornamento dell'app nativa; il rilascio del sito
+non aggiorna le app già installate.
+
 ## Roadmap mobile
 
 1. Collegare la Home a prenotazioni, partite, avvisi e abbonamenti del giocatore.
